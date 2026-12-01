@@ -108,7 +108,7 @@ footer { font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap;
 <style>body{margin:0}*,*::before,*::after{box-sizing:border-box}@media print{@page{size:A4 landscape;margin:8mm}body{font-size:11.5px}.page{padding-block:0;gap:10px}}</style>
 </head>
 <body>
-<div class="page">
+<main class="page">
   <header>
     <div class="eyebrow">Squad 2 · Fase 2 · P2 Recomendação no carrinho · Comparação de modelos</div>
     <h1>FP-Growth × Item2Vec: qual completa melhor o carrinho?</h1>
@@ -188,7 +188,7 @@ footer { font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap;
     <div>
       <h3>De onde vêm os acertos</h3>
       <table class="split">
-        <thead><tr><th>Cestas de teste</th><th style="text-align:right"><span class="dot" style="background:var(--a)"></span>FP calibrado</th><th style="text-align:right"><span class="dot" style="background:var(--b)"></span>Item2Vec v2</th><th style="text-align:right">Mais vendidos</th></tr></thead>
+        <thead><tr><th scope="col">Cestas de teste</th><th scope="col" style="text-align:right"><span class="dot" style="background:var(--a)"></span>FP calibrado</th><th scope="col" style="text-align:right"><span class="dot" style="background:var(--b)"></span>Item2Vec v2</th><th scope="col" style="text-align:right">Mais vendidos</th></tr></thead>
         <tbody>
           <tr><td>20 que repetem uma cesta do treino</td><td class="n">20</td><td class="n">18</td><td class="n">1</td></tr>
           <tr><td>316 cestas novas</td><td class="n">0</td><td class="n">4</td><td class="n">4</td></tr>
@@ -208,6 +208,6 @@ footer { font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap;
     <span>FP-Growth v1: medido pelo Lucas nas mesmas 336 cestas em 13/11 (<code>run_pipeline_ml</code>). FP-Growth v2 e calibrado: reimplementados com a lógica dele no notebook 05 (<code>mlxtend</code>, mesmos limiares).</span>
     <span>Números confirmados na execução dos notebooks no Databricks.</span>
   </footer>
-</div>
+</main>
 </body>
 </html>
