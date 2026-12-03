@@ -1,8 +1,9 @@
 # ML P3: estimativa do valor do pedido (para revisão)
 
-Estado em 22/11/2026. Os notebooks 07 a 10 estão escritos e rodaram inteiros, sem erro, em Spark 4.2 com Delta,
-sobre uma cópia dos dados do lake. Ainda não rodaram no Databricks. Estão na branch
-`feat/squad2-fase2-ml-jose-tiago`, que tem só os arquivos desta fase e o `00_setup_config`.
+Estado em 03/12/2026. Os notebooks 07 a 11 rodaram no Databricks em 26/11, sem erro, e os resultados dos modelos
+neste documento são dessa execução (parte da análise de cobertura da UF foi feita na cópia local). A branch
+`feat/squad2-fase2-ml-jose-tiago` tem os notebooks desta fase, o `00_setup_config` e o `descobertas_P3.md`. O notebook
+12 rodou no Databricks em 03/12 e gravou `squad2.ml_p3_resultados` (116 linhas), que alimenta a página no Data Studio.
 
 ## O problema
 
@@ -13,7 +14,7 @@ categoria dominante".
 
 ## Cards do Trello
 
-A dupla tem seis cards nesta etapa. Os seis têm entrega escrita; nenhum foi executado no Databricks ainda.
+A dupla tem sete cards nesta etapa, todos com entrega.
 
 | Card | O que pede | Onde está |
 |---|---|---|
@@ -21,8 +22,9 @@ A dupla tem seis cards nesta etapa. Os seis têm entrega escrita; nenhum foi exe
 | Engenharia de Features | preparar os dados e criar colunas numéricas que ajudem a achar padrões | 07, seções "Uma linha por pedido", "Engenharia de features" e "Gravação": 12 entradas, das quais `n_itens`, `qtd_total`, `n_categorias`, `qtd_por_item`, `fim_de_semana`, `periodo`, `uf_informada` e os quatro índices das categóricas são derivadas |
 | Proposta de modelo [One Page] | um slide com problema, tabelas, colunas de entrada e características do modelo | `P3_proposta_modelo_onepage.pptx`, com os quatro blocos numerados de 1 a 4 |
 | Baseline do modelo treinado e funcional | primeira versão do modelo funcionando, para melhorar depois | 08: LightGBM treinado, comparado ao baseline, explicado, salvo no lake e relido para pontuar 5 pedidos |
-| Aplicação de segunda técnica de ML | CatBoost nos mesmos dados do LightGBM e dizer qual é melhor | 09: os dois modelos nos cenários do 08 e num cenário e (configuração de produção), com bootstrap e tempo de treino |
-| Evolução do baseline | mostrar com resultados que o modelo melhorou | 10: versões v1 a v4 medidas no mesmo teste do tempo real, contra o baseline e o modelo c do 08, com bootstrap; v4 gravado como versão 2 |
+| Aplicação de segunda técnica de ML | CatBoost nos mesmos dados do LightGBM e dizer qual é melhor | 09: os dois modelos nos cenários do 08 e num cenário e (configuração final), com bootstrap e tempo de treino |
+| Evolução do baseline | mostrar com resultados que o modelo melhorou | 10: versões v1 a v4 medidas no mesmo teste do tempo real, contra o baseline e o modelo c do 08, com bootstrap; v4 gravado no lake (a execução mais recente é a versão 3) |
+| Estruturação dos resultados no Looker e documentação de insights | dashboard no Looker e insights obtidos na evolução do modelo | 11 (retirada de colunas), 12 (tabela de resultados), `descobertas_P3.md` e a página "P3 · Valor do pedido" no Data Studio |
 
 A EDA e a engenharia de features estão no mesmo notebook, em seções separadas, porque a segunda usa a base
 montada pela primeira. A correlação fica na parte de EDA. Se for preferível um notebook por card, o corte é na
@@ -37,7 +39,10 @@ seção "Engenharia de features" do 07.
 | `squad2_itens_pedidos/08_ml_baseline_valor_pedido.ipynb` | baseline, LightGBM, SHAP, modelo salvo e pontuação de teste |
 | `squad2_itens_pedidos/09_ml_catboost_valor_pedido.ipynb` | CatBoost × LightGBM nos mesmos dados |
 | `squad2_itens_pedidos/10_ml_evolucao_valor_pedido.ipynb` | evolução v1 → v4 e gravação do v4 |
+| `squad2_itens_pedidos/11_ml_insights_valor_pedido.ipynb` | retirada de uma variável ou de um grupo por vez (insights) |
+| `squad2_itens_pedidos/12_ml_resultados_dashboard.ipynb` | grava em `squad2.ml_p3_resultados` os resultados já medidos, para o dashboard |
 | `P3_proposta_modelo_onepage.pptx` e `.png` (raiz, fora do git) | slide do card "Proposta de modelo [One Page]" |
+| `looker_ml_p3/descobertas_P3.md` | as 7 descobertas e os números da página (as imagens ficam fora do git) |
 
 O slide fica fora do git.
 
@@ -70,7 +75,8 @@ Saídas:
 | Pedidos com item ≥ 5× o preço de lista | 0 | 88 (4,8%), com 22,1% da receita |
 
 O `valor_total` é a soma dos itens, então qualquer coluna em reais do carrinho entregaria a resposta ao modelo.
-Nenhuma entra.
+Nenhuma entra como coluna. Há uma exceção indireta: quando duas categorias empatam em quantidade no pedido, a
+`categoria_dominante` é a de maior valor em reais. O efeito não foi medido; a correção fica para a próxima execução.
 
 O ticket acompanha o tamanho do carrinho. `qtd_total` tem r = 0,81 no histórico e 0,38 no tempo real; `n_itens`,
 0,80 e 0,34; `n_categorias`, 0,65 e 0,18. A categoria dominante também separa: no histórico, Matinais, Doces &
@@ -99,7 +105,8 @@ endereço, e o 07 faz isso em dois passos.
    endereços em duas UFs ficam `NAO_INFORMADO`.
 
 A cobertura no tempo real passa de 71,0% para 99,6%. A coluna `uf_origem` (`endereco`, `cliente`, `sem`) diz de
-onde veio cada UF. Entre os pedidos com UF, a proporção é SP 40%, RJ 34%, MG 19% e ES 7%, a mesma do histórico.
+onde veio cada UF. Entre os pedidos com UF, a proporção é SP 40%, RJ 34%, MG 19% e ES 7%, parecida com a do
+histórico.
 
 Latitude e longitude não resolvem esses casos. Elas só existem na tabela de endereços, que já tem a UF, e o
 pedido sem endereço também fica sem coordenada. O rastreamento não tem localização (só status, data e
@@ -135,40 +142,39 @@ LightGBM com 400 árvores, taxa de aprendizado 0,05, 31 folhas e subsample 0,8. 
 | Cenário | MAE modelo | MAE baseline | R² modelo | R² baseline |
 |---|---|---|---|---|
 | a: treino e teste no histórico | R$ 122 | R$ 312 | 0,82 | 0,25 |
-| b: treino no histórico, teste no tempo real | R$ 149 | R$ 480 | 0,08 | −0,82 |
+| b: treino no histórico, teste no tempo real | R$ 151 | R$ 480 | 0,08 | −0,82 |
 | c: treino e teste no tempo real | R$ 137 | R$ 191 | 0,04 | 0,00 |
 | d: igual ao c, sem os pedidos com item fora da curva | R$ 85 | R$ 126 | 0,44 | 0,06 |
 
 O modelo erra menos que o baseline nos quatro cenários. No histórico o erro médio cai 61% e o modelo explica
-82% da variação do ticket. `qtd_total` responde por cerca de 76% da importância (gain), seguida de categoria
+82% da variação do ticket. `qtd_total` responde por cerca de 77% da importância (gain), seguida de categoria
 dominante (12%) e nº de itens (7%); hora, pagamento e UF quase não pesam, e o SHAP mostra a mesma ordem.
 
-No tempo real o R² cai. O modelo do histórico erra o nível do ticket (R$ 840 contra R$ 275), e os 88 pedidos
+No tempo real o R² cai. O modelo do histórico erra o nível do ticket (R$ 842 contra R$ 274), e os 88 pedidos
 com preço fora da curva concentram boa parte do erro: sem eles o R² do cenário c sobe de 0,04 para 0,44.
 
 O cenário a foi salvo como versão 1 em `modelo_valor_pedido`. O Spark não grava modelo com `adls_options`, então
 o modelo vai como texto numa tabela Delta comum. O 08 relê essa tabela, pontua 5 pedidos do tempo real e confere
 que a previsão é igual à do modelo em memória.
 
-Estes números vêm da cópia local dos dados. Depois de rodar no Databricks, conferir o resumo do 08.
-
 ## Segunda técnica: CatBoost (09)
 
 O CatBoost recebe as mesmas 12 colunas, com os quatro índices das categóricas declarados como `cat_features`.
 Os dois modelos rodam nos cenários a, b, c e d do 08 e num cenário e: treino histórico + stream sem os pedidos
-com item fora da curva, com a coluna `eh_stream`, testado no stream. O e é a configuração que vai para produção
+com item fora da curva, com a coluna `eh_stream`, testado no stream. O e é a configuração final
 (o v4 do notebook 10), e a regra de decisão foi fixada antes: ganha o menor MAE no e; se o bootstrap pareado
 der empate, ganha o que treina mais rápido.
 
 | Cenário | MAE LightGBM | MAE CatBoost | Resultado do bootstrap |
 |---|---|---|---|
-| a: histórico → histórico | R$ 122,4 | R$ 122,4 | empate |
-| b: histórico → stream | R$ 149,4 | R$ 150,9 | empate |
+| a: histórico → histórico | R$ 122,3 | R$ 122,4 | empate |
+| b: histórico → stream | R$ 150,6 | R$ 149,5 | empate |
 | c: stream → stream | R$ 137,0 | R$ 127,1 | CatBoost melhor |
 | d: stream sem fora da curva | R$ 84,6 | R$ 81,2 | empate |
-| e: histórico + stream sem fora da curva → stream | R$ 122,8 | R$ 122,5 | empate |
+| e: histórico + stream sem fora da curva → stream | R$ 122,6 | R$ 122,7 | empate |
 
-Os dois empatam no erro e, pela regra de decisão, fica o LightGBM, que treina mais de 10 vezes mais rápido. O
+Os dois empatam no erro e, pela regra de decisão, fica o LightGBM: no cenário e ele treinou em 2,2 s contra 27,4 s
+do CatBoost; nos cenários a, c e d, foi de 2,6 a 4,6 vezes mais rápido (uma medição em cada). O
 CatBoost só ganha com folga no c, que tem 1.467 pedidos de treino; no d ele também erra menos, mas o bootstrap
 dá empate. A explicação provável é que ele regulariza melhor com amostra pequena, mas não testamos qual mecanismo
 responde por isso. Quando o histórico entra no treino, a vantagem some. A ordem das variáveis é a mesma nos dois (`qtd_total`, categoria
@@ -183,12 +189,12 @@ baseline (média do ticket por categoria no treino do stream) e o modelo c do 08
 |---|---|---|---|---|---|
 | baseline | média por categoria | R$ 191 | R$ 148 | −0,17 | 23% |
 | c do 08 | LightGBM só no stream | R$ 137 | R$ 90 | 0,41 | 46% |
-| v1 | LightGBM só no histórico (08) | R$ 149 | R$ 106 | 0,34 | 37% |
-| v2 | v1 + correção de nível | R$ 139 | R$ 95 | 0,37 | 43% |
-| v3 | treino histórico + stream com `eh_stream` | R$ 126 | R$ 80 | 0,48 | 51% |
-| v4 | v3 sem os pedidos fora da curva no treino | R$ 123 | R$ 77 | 0,49 | 57% |
+| v1 | LightGBM só no histórico (08) | R$ 151 | R$ 108 | 0,32 | 36% |
+| v2 | v1 + correção de nível | R$ 140 | R$ 95 | 0,36 | 42% |
+| v3 | treino histórico + stream com `eh_stream` | R$ 126 | R$ 80 | 0,48 | 52% |
+| v4 | v3 sem os pedidos fora da curva no treino | R$ 123 | R$ 76 | 0,49 | 58% |
 
-O v4 erra 18% menos que o v1 (queda de R$ 27, intervalo de 95% de R$ 19 a R$ 34), 36% menos que o baseline e
+O v4 erra 19% menos que o v1 (queda de R$ 28, intervalo de 95% de R$ 20 a R$ 36), 36% menos que o baseline e
 10% menos que o modelo c (R$ 14, intervalo de R$ 9 a R$ 19). Numa validação separada (os 20% mais recentes do
 treino do stream, sem tocar no teste), o v4 também é o melhor, então a escolha não dependeu do
 teste. O R² no teste do histórico continua 0,82.
@@ -199,16 +205,31 @@ concentram 92% do erro quadrático do v4, e nenhuma variável de contexto prevê
 medida pelo MAE e pelo R² dos pedidos normais.
 
 Dois limites que a apresentação precisa dizer. O teste do tempo real cobre praticamente um dia: 346 dos 367
-pedidos são de 08/10. E o modelo prevê abaixo do valor real: somadas, as previsões ficam 25% abaixo da receita do
-teste (10% nos pedidos normais), porque o treino em log mira o valor típico. O modelo estima o pedido típico; não
+pedidos são de 08/10. E o modelo prevê abaixo do valor real: somadas, as previsões ficam 25,6% abaixo da receita
+do teste (10,4% nos pedidos normais), porque o treino em log mira o valor típico. O modelo estima o pedido típico; não
 serve para projetar receita somando previsões.
 
-A validação do 09 e do 10 foi refeita fora dos notebooks, com 5 seeds: a ordem das versões e o empate do cenário e
-se mantêm em todas.
+A validação do 09 e do 10 foi refeita fora dos notebooks, na cópia local dos dados, com 5 seeds: a ordem das
+versões e o empate do cenário e se mantêm em todas.
 
-O v4 foi gravado como versão 2 em `modelo_valor_pedido`. Para pontuar, o micro-lote recebe `eh_stream = 1`. As
-métricas da versão 1 (08) são do teste do histórico e as da versão 2, do teste do stream; o campo `cenario`
-separa as duas.
+Dia a dia (03, 05, 07 e 08/10, com 107, 111, 202 e 693 pedidos), a receita do v4 é retreinada até a véspera e erra menos
+que o baseline nos quatro dias, com ou sem os pedidos fora da curva. Contra o modelo treinado só no stream, com todos
+os pedidos ganha em 03 e 08/10 e, em 05 e 07/10, erra R$ 7 e R$ 12 a mais (empate pelo bootstrap). O dia 08/10 inclui
+os 346 pedidos do teste principal; sem os pedidos fora da curva, erra menos nos quatro (sem teste estatístico).
+
+| Dia | Todos: baseline | só stream | v4 | Sem fora da curva: baseline | só stream | v4 |
+|---|---|---|---|---|---|---|
+| 03/10 | R$ 231 | R$ 158 | R$ 145 | R$ 137 | R$ 65 | R$ 50 |
+| 05/10 | R$ 165 | R$ 89 | R$ 96 | R$ 110 | R$ 44 | R$ 40 |
+| 07/10 | R$ 160 | R$ 86 | R$ 98 | R$ 122 | R$ 62 | R$ 59 |
+| 08/10 | R$ 190,5 | R$ 130 | R$ 116 | R$ 152 | R$ 90 | R$ 76 |
+
+O v4 está gravado em `modelo_valor_pedido` (a execução mais recente do 10 gravou a versão 3). Para pontuar, o
+micro-lote recebe `eh_stream = 1`. As métricas da versão 1 (08) são do teste do histórico e as do v4, do teste do
+stream; o campo `cenario` separa as duas.
+
+As variáveis que mais pesam, as do carrinho, só existem com o carrinho fechado, quando o valor já pode ser somado
+pelos preços. O modelo ajuda a entender o que forma o ticket, não a prever a venda antes dela.
 
 ## Decisões que precisam do seu aval
 
@@ -216,8 +237,9 @@ separa as duas.
    treino e do teste, mantê-los e reportar a métrica com e sem eles, ou tratar como problema de qualidade da
    Silver de itens (a regra T4 só barra preço baixo). Proposta: manter na tabela e reportar as duas métricas,
    como o 08 já faz.
-2. Treinar no histórico ou no tempo real. Resolvido no 10: treinar com as duas fontes juntas (v3/v4) é melhor
-   que cada uma sozinha. Confirmar se o v4 passa a ser o modelo de produção.
+2. Treinar no histórico ou no tempo real. No teste principal do 10, treinar com as duas fontes juntas (v3/v4) é
+   melhor que cada uma sozinha; dia a dia, com todos os pedidos, o v4 empata com o modelo só do stream em 2 de 4
+   dias. Confirmar se o v4 passa a ser o modelo de produção.
 3. `cartão débito` e Mercearia Salgada só existem no tempo real, e o modelo do histórico nunca os viu. Dá para
    aceitar como categoria nova, juntar `cartão débito` num grupo "cartão" ou tirar o método de pagamento, que
    quase não muda o ticket.
@@ -226,11 +248,9 @@ separa as duas.
 
 ## Próximos passos
 
-1. Rodar 07, 08, 09 e 10 no Databricks e conferir os números dos resumos.
-2. Se o Serverless reclamar de `sklearn`, acrescentar `scikit-learn` no `%pip` da primeira célula do 08, 09 e 10.
-3. Revisar o slide one-page e colar na apresentação compartilhada.
-4. Próximas melhorias: separar os pedidos com item fora da curva antes de pontuar (alerta, não estimativa) e,
-   com mais semanas de tempo real, escolher a versão numa validação separada do teste.
+1. Próximas melhorias: desempatar a `categoria_dominante` sem usar o valor em reais e rodar 07 a 11 de novo; separar
+   os pedidos com item fora da curva antes de pontuar (alerta, não estimativa); com mais semanas de tempo real,
+   escolher a versão numa validação separada do teste.
 
 ## Como rodar no Databricks
 
@@ -238,8 +258,9 @@ separa as duas.
    precisa estar na mesma pasta.
 2. O 07 chama o 00 por `%run ./00_setup_config`, que carrega as credenciais do `.env` e o `adls_options`. Não é
    preciso rodar o 00 sozinho.
-3. Ordem: `07_ml_eda_features_valor_pedido`, `08_ml_baseline_valor_pedido`, `09_ml_catboost_valor_pedido` e
-   `10_ml_evolucao_valor_pedido`. Cada um instala o que usa na primeira célula (`lightgbm`, `shap`, `catboost`)
-   e lê a tabela de features gravada pelo 07.
+3. Ordem: `07_ml_eda_features_valor_pedido`, `08_ml_baseline_valor_pedido`, `09_ml_catboost_valor_pedido`,
+   `10_ml_evolucao_valor_pedido` e `11_ml_insights_valor_pedido`. Cada um instala o que usa na primeira célula e lê
+   a tabela de features gravada pelo 07. O `12_ml_resultados_dashboard` é independente e só grava no SQL Server.
 4. Nenhuma tabela de origem é alterada. O 07 sobrescreve só `features_valor_pedido`; o 08 e o 10 só acrescentam
-   versões em `modelo_valor_pedido`; o 09 não grava nada.
+   versões em `modelo_valor_pedido`; o 09 e o 11 não gravam nada. O 12 grava só
+   `squad2.ml_p3_resultados`.

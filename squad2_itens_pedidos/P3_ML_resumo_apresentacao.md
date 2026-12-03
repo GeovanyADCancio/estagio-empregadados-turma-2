@@ -14,8 +14,10 @@ em 8 dias. O histórico entrou porque o tempo real sozinho tem pouco volume para
 
 ## O que a análise exploratória mostrou
 
-O valor do pedido é exatamente a soma dos itens (correlação de 1,000 no histórico). Por isso nenhuma
-coluna em reais do carrinho entra no modelo, porque ela entregaria a resposta.
+O valor do pedido é a soma dos itens: exatamente no histórico (correlação de 1,000) e quase exatamente no
+tempo real (0,998, diferença média de R$ 11,45). Por isso nenhuma coluna em reais do carrinho entra no modelo,
+porque ela entregaria a resposta. A exceção é indireta: quando duas categorias empatam em unidades, a categoria
+dominante é a de maior valor em reais, com efeito ainda não medido.
 
 O que explica o ticket é o tamanho do carrinho. A quantidade total de unidades tem correlação de 0,81 com o
 ticket no histórico. Hora, dia da semana, pagamento e UF quase não mexem no valor: o ticket médio por
@@ -50,15 +52,17 @@ leitura da importância das variáveis. O treino usa o log do ticket, e as métr
 | Tempo real sem os pedidos fora da curva | R$ 85 | R$ 126 | 0,44 |
 
 O modelo erra menos que o baseline em todos os cenários. No histórico o erro cai 61%. A quantidade total
-responde por cerca de 76% da importância, seguida da categoria dominante e do número de itens, e o SHAP
+responde por cerca de 77% da importância, seguida da categoria dominante e do número de itens, e o SHAP
 confirma essa ordem. O modelo fica gravado no lake e é relido para pontuar pedidos novos.
 
 ## Segunda técnica: CatBoost
 
 Rodamos o CatBoost com as mesmas 12 entradas e nos mesmos cenários. Os dois empatam na configuração final
-(MAE de R$ 122,6 do LightGBM contra R$ 122,7 do CatBoost, empate pelo bootstrap). O CatBoost só ganha com folga quando treina com
-pouco dado, só no tempo real. A regra de desempate foi fixada antes de medir: o mais rápido ganha. Ficou o
-LightGBM, que treina mais de 10 vezes mais rápido.
+(MAE de R$ 122,6 do LightGBM contra R$ 122,7 do CatBoost, empate pelo bootstrap). Dos cinco cenários, o CatBoost só ganha no
+treino só com o tempo real (R$ 9,87 a menos); sem os pedidos fora da curva, empata. A regra de desempate foi fixada antes de medir: o mais rápido ganha. Ficou o
+LightGBM: na configuração final ele treinou em 2 s contra 27 s; nos cenários a, c e d, foi de 2,6 a 4,6 vezes mais
+rápido (uma medição em cada). A configuração final usa uma 13ª entrada, que indica a fonte do pedido (histórico
+ou tempo real); ela entra também no v3 e no v4.
 
 ## Evolução do modelo
 
@@ -76,24 +80,33 @@ O v4 erra 19% menos que a primeira versão e 36% menos que o baseline. Ele tamb�
 validação separada do teste, então a escolha não dependeu do conjunto de teste. É a versão gravada para
 pontuar o tempo real.
 
-## Validação por dia e por período
+O R² com os 367 pedidos fica baixo e não melhora (0,08 na v1 e 0,06 no v4), porque os 15 pedidos fora da curva
+concentram 92% do erro quadrático do v4.
+
+## Validação por dia
 
 Quase todo o teste do tempo real é de um dia, 08/10. Esse dia não é atípico no valor: o ticket médio foi de
 R$ 269, contra R$ 266 a R$ 302 nos outros dias com volume. A diferença é que 75% dos pedidos dele foram à
 tarde.
 
 Para não depender de um dia só, repetimos a comparação dia a dia em 03, 05, 07 e 08/10. Cada dia é testado
-com um modelo treinado no histórico e no tempo real até a véspera. O v4 ganha do baseline nos quatro dias e
-do v1 em três, com empate no outro. Contra um modelo treinado só no tempo real, ganha em dois dias e empata
-em dois. Somando os 1.113 pedidos dos quatro dias, o erro médio é de R$ 113 no v4, R$ 121 no modelo só do
-tempo real, R$ 138 no v1 e R$ 186 no baseline.
+com um modelo treinado no histórico e no tempo real até a véspera. A receita do v4, retreinada a cada dia, ganha do baseline
+nos quatro dias e do v1 em três, com empate no outro. Contra um modelo treinado só no tempo real, com todos os
+pedidos ela ganha em 03 e 08/10 e, em 05 e 07/10, erra R$ 7 e R$ 12 a mais (empate pelo bootstrap); sem os pedidos fora da curva, erra menos nos quatro (comparação sem teste
+estatístico).
 
-O erro é maior à tarde. Sem os pedidos fora da curva, o v4 erra R$ 55 por pedido de manhã e R$ 80 à tarde,
-período em que o ticket médio também é maior (R$ 234 contra R$ 208).
+| Dia | Todos: baseline | só tempo real | v4 | Sem fora da curva: baseline | só tempo real | v4 |
+|---|---|---|---|---|---|---|
+| 03/10 | R$ 231 | R$ 158 | R$ 145 | R$ 137 | R$ 65 | R$ 50 |
+| 05/10 | R$ 165 | R$ 89 | R$ 96 | R$ 110 | R$ 44 | R$ 40 |
+| 07/10 | R$ 160 | R$ 86 | R$ 98 | R$ 122 | R$ 62 | R$ 59 |
+| 08/10 | R$ 190,5 | R$ 130 | R$ 116 | R$ 152 | R$ 90 | R$ 76 |
 
 ## Limites
 
 O modelo estima bem o pedido típico. Os pedidos com preço fora da curva concentram quase todo o erro
 quadrático, e nenhuma variável de contexto prevê esse preço. Por isso a evolução é medida pelo MAE e pelo R²
-dos pedidos normais. O modelo também prevê um pouco abaixo do valor real, então não serve para projetar
-receita somando previsões.
+dos pedidos normais. As variáveis que mais pesam, as do carrinho, só existem com ele fechado, quando o valor já
+pode ser somado pelos preços: o modelo ajuda a entender o que forma o ticket, não a prever a venda antes dela.
+Ele também prevê abaixo do valor real (somadas, as previsões ficam 25,6% abaixo no teste, 10,4% nos pedidos
+sem preço fora da curva), então não serve para projetar receita somando previsões.
