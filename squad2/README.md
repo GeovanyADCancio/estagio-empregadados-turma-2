@@ -2,7 +2,8 @@
 ## Dupla 1 & Dupla 5 (Grupo 1 & Grupo 5 Integrados)
 
 **Integrantes:** Zaiden Emiliano Segundo Seleme & Lucas Sousa Santos Oliveira  
-**Branch Git Unificada:** `feat/squad2-dupla1e5`  
+**Branch Git Unificada (Fase 1, notebooks 00 a 06 desta pasta):** `feat/squad2-dupla1e5`  
+**Branch da Fase 2 (ML, pasta `fase2_ml/`):** `feat/squad2-fase2-ml-zaiden` (ver a seção 7)  
 **Liderança Técnica (Tech Lead):** Geovany Aparecido Duarte Câncio  
 **Scrum Master:** Patrick Marangoni Neri da Silva  
 **Product Owner:** Vinícius de Souza Silveira  
@@ -226,3 +227,53 @@ flowchart TD
 * **Gestão Idempotente de Micro-Lotes Vazios:** O `_ingestion_control_log` na Bronze rastreia arquivos sem registros (`quantidade_linhas = 0`), prevenindo releituras em loop.
 * **Upsert Atômico ACID na Silver:** Elimina a necessidade de APIs sujeitas a restrições de cluster, realizando o upsert por anti-join broadcast + `unionByName` + `overwrite` atômico.
 * **Dual Sink com Resiliência de Schema na Gold:** Sincronização em modo `overwrite` no Delta Lake e no Azure SQL Server (`TRUNCATE + INSERT`), com projeção exata das colunas e recriação da tabela relacional apenas em caso de *schema drift*.
+
+---
+
+### 🤖 7. Fase 2 — ML em Streaming · P2 · Recomendação no carrinho (`fase2_ml/`)
+
+**Responsável:** Zaiden Emiliano Segundo Seleme · **Branch:** `feat/squad2-fase2-ml-zaiden`
+
+**Objetivo:** a partir dos itens que já estão no carrinho, sugerir os 5 produtos com mais chance de completar a compra (top-5).
+
+**Modelos:**
+
+* **Item2Vec**, embeddings de produto (Word2Vec com a cesta como frase): Zaiden;
+* **FP-Growth**, regras de associação: começou com o Lucas Sousa, assumido pelo Zaiden depois da saída dele. O resultado do Lucas é o **baseline oficial**.
+
+#### Ordem de execução
+
+Os notebooks rodam no Databricks (serverless), lendo e gravando Delta no ADLS (`fase2_ml/gold/`). A numeração vem do planejamento original: o 08 roda antes do 07 e o 04 roda por último.
+
+| Ordem | Notebook | O que faz | Lê | Grava |
+|---|---|---|---|---|
+| 1 | `01_eda_cestas` | EDA das cestas | Silver `grupo2/.../ecommerce_itens_pedido` (e quarentena), `ecommerce_produtos`, `ecommerce_categorias` | — |
+| 2 | `02_features_cestas` | Cestas, vocabulário, split temporal (últimas 20% das cestas para teste) e hold-out com 1 item removido | Silver | `item2vec_skus`, `item2vec_cestas_treino`, `item2vec_holdout` |
+| 3 | `03_baseline_item2vec` | Item2Vec v1 e o baseline dos mais vendidos | 02 | `item2vec_vetores` (v1), `item2vec_recomendacoes_holdout`, `item2vec_avaliacao` |
+| 4 | `05_comparacao_fpgrowth_item2vec` | FP-Growth (v2 do Lucas e calibrado, em `mlxtend`) × Item2Vec no mesmo hold-out | 02 | `p2_comparacao_avaliacao`, `p2_comparacao_recomendacoes` |
+| 5 | `06_evolucao_item2vec` | Item2Vec v1 → v2 (busca na validação dentro do treino) | 02 | `item2vec_vetores` (**v2**), recomendações e avaliação da v2 |
+| 6 | `08_evolucao_fpgrowth` | FP-Growth no mesmo processo: v1 do Lucas reproduzida, v3 e híbrido com o Item2Vec | 02, 05, 06 | `fpgrowth_regras` (v3), `fpgrowth_recomendacoes_holdout`, `fpgrowth_avaliacao` |
+| 7 | `07_resultados_looker_item2vec` | Tabela única da comparação, missões de compra e testes estatísticos para o Looker | 02, 03, 05, 06, 08 | `ml_p2_*` (Delta e Azure SQL Server, schema `squad2`) |
+| 8 | `04_inferencia_streaming` | Structured Streaming (`availableNow`): carrinho de cada pedido → top-5 (Item2Vec v2 com FP-Growth v3 de fallback) | Silver de itens (stream), catálogo, 02, 06, 08 | `p2_recomendacoes_streaming` + checkpoint em `fase2_ml/checkpoints/` |
+
+> Rodar o 03 de novo depois do 06 regrava `item2vec_vetores` com a v1. Os notebooks 04 e 08 conferem a versão e param com erro.
+
+#### Resultados no hold-out (336 cestas, Hit@5 = o item removido está entre as 5 sugestões)
+
+| Abordagem | Hit@5 | Cobertura do catálogo | Fonte |
+|---|---|---|---|
+| Mais vendidos (sem modelo) | 1,49% | 0,18% | notebook 03 |
+| FP-Growth v1 do Lucas (**baseline oficial**) | 3,27% (11/336) | 9,22% | `run_pipeline_ml` do Lucas (13/11/2026) |
+| FP-Growth calibrado | 5,95% | 11,64% | notebook 05 |
+| Item2Vec v1 | 4,17% | 17,84% | notebook 03 |
+| **Item2Vec v2** | **6,55%** | 18,69% | notebook 06 |
+| FP-Growth v3 | 2,98% (a confirmar no Databricks) | 10,72% | notebook 08 (execução local) |
+| Híbrido Item2Vec v2 → FP-Growth v3 | 6,25% (a confirmar no Databricks) | 18,16% | notebook 08 (execução local) |
+
+O Item2Vec v2 e o FP-Growth calibrado empatam estatisticamente (McNemar p = 0,69). Quase todo acerto vem das 20 cestas de teste que repetem uma cesta do treino. Detalhes e leitura no fim de cada notebook e no one page (`one_page_comparacao_p2.html`).
+
+#### Decisões técnicas
+
+* **FP-Growth em `mlxtend`, não em `pyspark.ml.fpm`:** o serverless não suporta o `FPGrowthModel` (cache de modelos de 1 GB por sessão, 100 MB por modelo). O piso usado pelo FP-Growth calibrado equivale a um `min_support` ≈ 0,0016, faixa que já estourou esse cache nos testes do Lucas. O treino roda no driver; as regras vão para a tabela `fpgrowth_regras`, que o streaming aplica.
+* **Streaming no Free Edition:** só `Trigger.AvailableNow`; escrita idempotente por micro-lote (`txnAppId` + `txnVersion`); o modelo vai para o `foreachBatch` pelo fechamento de uma função fábrica (Spark Connect).
+* **Material do Lucas:** os notebooks originais ficam na pasta `Lucas/`, fora do Git (`.gitignore`), só como referência.
