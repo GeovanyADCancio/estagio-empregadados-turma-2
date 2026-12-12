@@ -168,6 +168,15 @@ squad2/
 | ✅ `11_validacao_camadas` | Validar a entrega camada por camada | Comparar Bronze × raw, Silver × Bronze e Gold × Silver pedido a pedido, recalcular os KPIs, conferir o SQL Server e mostrar a Gold em gráficos | Somente leitura; veredito por requisito do plano e da planilha |
 | 🔍 `12_ml_eda_itens` | **ML · Tarefa 1 · Análise exploratória** | Fonte e cobertura do gerador, colunas, qualidade, ligações, fórmula do `valor_total`, distribuições, categorias, padrões manhã × tarde, adequação ao P1 e insights | Não grava dados; relatório em `docs/12_ml_eda_itens/` |
 | 🧮 `13_ml_features_itens` | **ML · Tarefa 2 · Engenharia de features** | Cria e grava 3 tabelas de features na Gold, codifica as categóricas (0/1) e normaliza as numéricas nas tabelas `ml_modelo_*`, analisa os padrões, valida contra as tarefas e a planilha e gera o relatório completo | Rodar depois do `12`; relatório em `docs/13_ml_features_itens/` |
+| 🧠 `12_setup_previsao_vendas` | **ML · Setup da trilha de previsão** | Prepara bibliotecas, ambiente Databricks Serverless, credenciais, sessão Spark, acesso ao ADLS e contratos compartilhados | Base de configuração da trilha complementar de Machine Learning |
+| 📥 `13_ingestao_fontes` | **ML · Ingestão e auditoria das fontes** | Lê e padroniza fontes Batch e Silver de pedidos e itens; verifica contratos, volumes, chaves e relacionamentos | Leitura e auditoria; não altera as fontes originais |
+| 🔎 `14_eda_qualidade` | **ML · Análise exploratória e qualidade** | Investiga estrutura, nulos, comportamento temporal, pedidos, itens, valores extremos e reconciliação financeira | Produz evidências para orientar a preparação dos dados e a modelagem |
+| 🧩 `15_datasets` | **ML · Construção dos datasets** | Monta conjuntos cronológicos de treino, validação e teste para pedidos e receita; aplica aquecimento e auditoria contra vazamento | Não treina modelos nem usa o teste para seleção |
+| 📊 `16_baselines` | **ML · Modelos iniciais e baseline** | Treina modelos LightGBM, compara com a referência da mesma hora do dia anterior e calcula MAE, WAPE e RMSE | Avaliação inicial separada por alvo |
+| 🔬 `17_evolucao_backtesting` | **ML · Experimentos e robustez** | Diagnóstico de erros, experimentos controlados, backtesting em janelas temporais, congelamento da configuração e teste independente | Evita selecionar modelos com base no teste final |
+| 📈 `18_publicacao_resultados_looker` | **ML · Publicação analítica** | Consolida previsões, métricas, comparações, desempenho horário, backtesting e insights em tabelas analíticas | Publicação no SQL Server mediante validações e autorização |
+| 🛡️ `18A_auditoria_reconciliacao_mercadata` | **ML · Auditoria e reconciliação** | Verifica cadeia de custódia, hashes, contratos, períodos, integridade e compatibilidade das evidências publicadas | Auditoria majoritariamente somente leitura |
+| 📦 `18B_exportacao_resultados_mercadata` | **ML · Exportação dos resultados** | Exporta os dez conjuntos analíticos em Parquet, valida schema, linhas e valores e gera manifesto com hashes | Exportação técnica não equivale à homologação de negócio |
 
 ---
 
@@ -268,19 +277,19 @@ As credenciais da solução **não ficam armazenadas no código**. A autenticaç
 
 ---
 
-## 11. 🤖 Machine Learning · EDA e engenharia de features (P1)
+## 11. 🤖 Machine Learning · Frentes complementares do estágio (P1)
 
-Fase de ML em streaming definida na planilha `machine_learning_squad_2`. Para a dupla:
+A frente de Machine Learning é uma etapa complementar ao pipeline principal de Engenharia de Dados. Ela reaproveita dados e estruturas disponibilizados pelo ecossistema Lakehouse, mas possui objetivos, notebooks e critérios de avaliação próprios. A planilha `machine_learning_squad_2` define o problema P1 e a divisão entre as duplas:
 
 | Item | Definição |
 |---|---|
 | **Problema** | P1 · Previsão de vendas do período da tarde: receita e nº de pedidos entre 12h e 18h, a partir do histórico e do movimento da manhã |
-| **Base da etapa 1** | itens (`ecommerce_itens_pedido`), ligada a pedidos, produtos e categorias |
+| **Base atribuída à dupla** | itens (`ecommerce_itens_pedido`), ligada a pedidos, produtos e categorias |
 | **Modelo** | LightGBM com lags · Modelo B (machine learning), comparado ao SARIMAX da dupla Leandro e Kauan na mesma janela de teste |
 | **Features pedidas** | lags de 1 a 24h, média móvel, hora, dia da semana e mix de categorias |
 | **Métricas** | MAE, WAPE e RMSE contra o baseline "mesma hora do dia anterior" |
 
-### Tarefas da semana
+### 11.1 Preparação inicial de dados para ML
 
 | Tarefa | Onde |
 |---|---|
@@ -300,6 +309,10 @@ Fase de ML em streaming definida na planilha `machine_learning_squad_2`. Para a 
 
 **Regras:** `valor_total = Σ quantidade × (preço − desconto por unidade)` (o frete fica fora) · receita só de pedidos aprovados na Silver ·
 itens inválidos são marcados, não apagados · hora sem micro-lote fica vazia (dado desconhecido), não zero.
+
+### Relatórios da preparação inicial
+
+Os notebooks `12_ml_eda_itens` e `13_ml_features_itens` representam a etapa inicial de exploração e engenharia de features descrita acima. Eles não devem ser confundidos com a sequência posterior de modelagem `12_setup_previsao_vendas` a `18B_exportacao_resultados_mercadata`, apesar de a numeração inicial dos nomes se sobrepor.
 
 ### Relatórios de cada execução
 
@@ -325,14 +338,200 @@ docs/
 | 1 | 🔍 `12_ml_eda_itens` | Tarefa 1 · EDA da base de itens; grava o relatório da EDA e o `registro_eda.json` |
 | 2 | 🧮 `13_ml_features_itens` | Tarefa 2 · recalcula as features a partir de todo o raw, grava as 3 tabelas (overwrite), valida e gera o relatório completo |
 
-> ⚠️ **Situação atual:** as features e as tabelas para o modelo estão prontas. O modelo (LightGBM) será implementado na próxima semana e a comparação
-> com a outra dupla do P1 vem mais à frente. Para treinar, ainda faltam dias completos (tarde inteira e parte da manhã com micro-lotes). Com dados novos, basta rodar o `12` e o `13` de novo, nessa ordem.
+> **Escopo desta documentação:** a preparação inicial de features é uma frente própria. A sequência posterior de notebooks `12_setup_previsao_vendas` a `18B_exportacao_resultados_mercadata` documenta a etapa de modelagem, avaliação, evolução, auditoria e publicação dos resultados de Machine Learning. Consulte a seção 11.2 para o fluxo completo dessa etapa.
+
+### 11.2 Etapa de modelagem e avaliação — notebooks 12 a 18B
+
+Esta sequência representa **outra etapa do estágio**, dedicada ao desenvolvimento e à avaliação do Modelo B de Machine Learning. Ela não substitui os notebooks `00_setup_config` a `11_validacao_camadas`, responsáveis pelo pipeline de Engenharia de Dados e streaming.
+
+#### Enquadramento da atividade
+
+| Item | Definição |
+|---|---|
+| Problema | P1 · Previsão de vendas do período da tarde |
+| Objetivo de negócio | Prever receita e número de pedidos entre 12h e 18h a partir do histórico e do movimento observado pela manhã |
+| Dupla responsável pelo Modelo B | Eduardo e Aliedson |
+| Base indicada na distribuição | `itens` (`ecommerce_itens_pedido`) |
+| Abordagem | Machine Learning com LightGBM e lags |
+| Features previstas na atividade | Lags de 1 a 24h, média móvel, hora, dia da semana e mix de categorias |
+| Métricas | MAE, WAPE e RMSE, comparadas ao baseline da mesma hora do dia anterior |
+| Comparabilidade | Mesma janela de teste da dupla responsável pelo Modelo A |
+
+A divisão oficial da atividade identifica **Leandro e Kauan** como responsáveis pelo Modelo A estatístico, baseado em SARIMAX, e **Eduardo e Aliedson** como responsáveis pelo Modelo B, baseado em LightGBM. A comparação entre as abordagens deve utilizar a mesma janela de teste.
+
+#### Arquitetura lógica da etapa
+
+```text
+Fontes Batch + tabelas Silver
+            │
+            ▼
+12_setup_previsao_vendas
+            │
+            ▼
+13_ingestao_fontes
+            │
+            ▼
+14_eda_qualidade
+            │
+            ▼
+03_preparacao_features*
+            │
+            ▼
+15_datasets
+            │
+            ▼
+16_baselines
+            │
+            ▼
+17_evolucao_backtesting
+            │
+            ▼
+18_publicacao_resultados_looker
+          ┌─┴─────────────┐
+          ▼               ▼
+18A_auditoria...   18B_exportacao...
+                          │
+                          ▼
+                08_publicacao_gold*
+```
+
+`*` Os notebooks `03_preparacao_features` e `08_publicacao_gold_mercadata` são dependências mencionadas pelos notebooks fornecidos, mas seus arquivos não fazem parte do conjunto recebido para esta documentação.
+
+#### Descrição técnica dos notebooks
+
+| Notebook | Responsabilidade | Principais entregas e controles |
+|---|---|---|
+| `12_setup_previsao_vendas` | Configuração do ambiente da trilha | Bibliotecas, credenciais, sessão Spark, acesso ao ADLS, conexão SQL Server, parâmetros e contratos compartilhados |
+| `13_ingestao_fontes` | Ingestão e padronização | DataFrames padronizados para pedidos e itens Batch/Silver, validação de contratos, chaves, volumes e relacionamentos |
+| `14_eda_qualidade` | Análise exploratória e qualidade | Perfil das fontes, nulos, comportamento temporal, pedidos, itens, extremos e reconciliação financeira |
+| `15_datasets` | Construção dos conjuntos de modelagem | Seis datasets: treino, validação e teste para pedidos e receita; divisão cronológica e auditoria de vazamento |
+| `16_baselines` | Modelos iniciais | LightGBM para os alvos técnicos de pedidos e receita, baseline do dia anterior, métricas e análise de importância |
+| `17_evolucao_backtesting` | Evolução e robustez | Diagnóstico de erros, experimentos controlados, backtesting, congelamento da configuração e avaliação independente |
+| `18_publicacao_resultados_looker` | Camada analítica de resultados | Fatos, dimensões, comparações, desempenho horário, insights, consultas SQL e artefatos de apoio ao dashboard |
+| `18A_auditoria_reconciliacao_mercadata` | Auditoria da publicação | Cadeia de custódia, hashes, integridade, contratos, períodos, rastreabilidade e compatibilidade dos resultados |
+| `18B_exportacao_resultados_mercadata` | Exportação dos resultados | Dez conjuntos analíticos em Parquet, validação de schema/linhas/valores, SHA-256 e manifesto JSON |
+
+> Os nomes atuais dos arquivos são os apresentados na tabela. Alguns títulos internos e identificadores de variáveis preservam a numeração histórica usada durante o desenvolvimento; isso não altera os nomes atuais dos arquivos.
+
+#### Fontes e contratos de dados
+
+| Fonte | Formato | Local lógico | Uso |
+|---|---|---|---|
+| `BATCH_PEDIDOS` | CSV | `raw/batch-data/ecommerce_pedidos.csv` | Histórico de pedidos |
+| `BATCH_ITENS` | CSV | `raw/batch-data/ecommerce_itens_pedido.csv` | Itens, quantidades, preços e descontos |
+| `SILVER_PEDIDOS` | Delta | `squad2/silver/ecommerce_pedidos` | Pedidos tratados |
+| `SILVER_ITENS` | Delta | `squad2/grupo2/silver/ecommerce_itens_pedido` | Itens tratados |
+
+A ingestão identifica separadamente as origens Batch e Silver, preserva a rastreabilidade e não altera os registros originais. A análise de qualidade investiga divergências sem presumir suas causas.
+
+#### Datasets e prevenção de vazamento
+
+O notebook `15_datasets` cria seis conjuntos independentes:
+
+| Alvo | Treino | Validação | Teste |
+|---|---|---|---|
+| Pedidos (`pedidos_hora`) | `df_treino_pedidos` | `df_validacao_pedidos` | `df_teste_pedidos` |
+| Receita (`receita_liquida_hora`) | `df_treino_receita` | `df_validacao_receita` | `df_teste_receita` |
+
+Critérios documentados:
+
+- período de aquecimento de 28 dias para formação de médias e lags;
+- divisão cronológica de 70% treino, 15% validação e 15% teste;
+- mesmas fronteiras temporais para os dois alvos;
+- ausência de registro não é convertida em venda zero;
+- eventual imputação é ajustada no treino e reaplicada aos demais conjuntos;
+- teste independente não é utilizado na seleção de variáveis ou hiperparâmetros;
+- auditoria interrompe a execução diante de sobreposição temporal ou evidência de vazamento.
+
+#### Modelagem, baseline e métricas
+
+O notebook `16_baselines` utiliza `LGBMRegressor`. Os notebooks avaliam os alvos técnicos de pedidos (`pedidos_hora`) e receita (`receita_liquida_hora`), com funções de perda compatíveis com cada alvo. Essa descrição técnica não altera a divisão oficial da planilha: a entrega atribuída a Eduardo e Aliedson é o **Modelo B — Machine Learning**; o SARIMAX é o Modelo A da outra dupla.
+
+O baseline é a mesma hora do dia anterior:
+
+- pedidos: `pedidos_lag_1d`;
+- receita: `receita_lag_1d`.
+
+Quando não existe observação para a hora equivalente no dia anterior, a previsão do baseline permanece ausente. A comparação é feita nas mesmas linhas para evitar vantagem artificial de cobertura.
+
+| Métrica | Interpretação |
+|---|---|
+| MAE | Erro absoluto médio na unidade do alvo |
+| WAPE | Soma dos erros absolutos dividida pela soma dos valores realizados |
+| RMSE | Raiz do erro quadrático médio, com maior sensibilidade a erros grandes |
+
+WAPE é uma medida de desvio proporcional, não uma porcentagem de acerto. A importância de features descreve contribuição para o modelo e não deve ser interpretada como causalidade.
+
+#### Evolução, backtesting e teste independente
+
+O notebook `17_evolucao_backtesting` conduz experimentos controlados, alterando grupos de features ou parâmetros de forma comparável. Também realiza backtesting com janelas temporais expansivas, compara candidatos com o baseline e registra a configuração escolhida.
+
+Antes da avaliação final, a configuração é congelada com registro de features, parâmetros, número de árvores, semente, versão do LightGBM e hash de integridade. O teste independente documentado no notebook cobre **11/04/2026 a 31/08/2026** e deve ser aberto uma única vez, após a verificação do congelamento.
+
+Resultados de treino, validação, backtesting e teste representam populações distintas e não devem ser agregados como se fossem uma única avaliação.
+
+#### Publicação analítica e integração com Looker Studio
+
+O notebook `18_publicacao_resultados_looker` organiza os resultados em dez conjuntos analíticos:
+
+| Tabela | Conteúdo |
+|---|---|
+| `ft_previsoes_vendas` | Previsões, realizados e diferenças por período, data, hora, indicador e método |
+| `ft_desempenho_modelos` | Métricas por período, indicador e método |
+| `ft_comparacao_metodos` | Comparação pareada entre métodos |
+| `ft_desempenho_horario` | Desempenho por hora e dia da semana |
+| `ft_calendario_desempenho` | Classificação diária de desempenho |
+| `ft_backtesting` | Resultados das janelas de backtesting |
+| `ft_fatores_vendas` | Experimentos e importância por grupo de features |
+| `ft_insights_comerciais` | Insights acompanhados de evidências e ressalvas |
+| `dim_periodo_avaliacao` | Identificação e classificação dos períodos |
+| `dim_metodo` | Identificação dos métodos e grupos de comparação |
+
+A publicação ocorre no schema `squad2` do Azure SQL Server, condicionada às validações e à confirmação explícita. A rotina utiliza `id_execucao` para controle de idempotência e reconcilia os dados gravados.
+
+O notebook também prepara dicionário de dados, consultas SQL, especificação de dashboard e prévias. A geração desses artefatos **não significa que o dashboard já esteja publicado no Looker Studio**; a construção e aprovação final são etapas externas.
+
+#### Auditoria e exportação
+
+**`18A_auditoria_reconciliacao_mercadata`**
+
+Audita a execução original do notebook 18 por meio de evidências persistidas, hashes, contratos, períodos, integridade das tabelas, rastreabilidade e compatibilidade da publicação. Os estados por verificação incluem `OK`, `OK_COM_RESSALVA`, `PENDENTE` e `BLOQUEADO`. O registro do manifesto depende de confirmação explícita.
+
+**`18B_exportacao_resultados_mercadata`**
+
+Exporta os dez conjuntos analíticos para Parquet em área intermediária do Data Lake. Valida schema, colunas, tipos, chaves, nulos, contagem de linhas e valores; realiza conferência dos arquivos exportados e gera manifesto JSON com hashes.
+
+A exportação não recalcula os resultados e não equivale à homologação de negócio. A etapa seguinte indicada é `08_publicacao_gold_mercadata`, cujo notebook não foi incluído no conjunto recebido.
+
+#### Sequência recomendada de execução da etapa de Machine Learning
+
+| Ordem | Notebook | Finalidade |
+|:---:|---|---|
+| 1 | `12_setup_previsao_vendas` | Validar ambiente, credenciais e conexões |
+| 2 | `13_ingestao_fontes` | Ler e auditar as fontes |
+| 3 | `14_eda_qualidade` | Investigar qualidade e reconciliação |
+| 4 | `03_preparacao_features`* | Disponibilizar features aprovadas |
+| 5 | `15_datasets` | Construir e auditar os datasets |
+| 6 | `16_baselines` | Treinar e avaliar os modelos iniciais |
+| 7 | `17_evolucao_backtesting` | Executar experimentos, backtesting e teste independente |
+| 8 | `18_publicacao_resultados_looker` | Consolidar e, quando autorizado, publicar os resultados |
+| 9 | `18A_auditoria_reconciliacao_mercadata` | Auditar as evidências da publicação |
+| 10 | `18B_exportacao_resultados_mercadata` | Exportar os conjuntos analíticos validados |
+| 11 | `08_publicacao_gold_mercadata`* | Consumir o staging e construir a Gold |
+
+`*` Dependências mencionadas nos notebooks, mas não incluídas nos arquivos recebidos.
+
+**Cuidados operacionais:** o notebook 18B depende dos objetos `PUBLICACAO_07` da sessão original e não reexecuta automaticamente a cadeia de modelagem e publicação. Se os objetos ou a identidade da execução não corresponderem à origem registrada, a exportação deve permanecer bloqueada. Não reexecute a publicação apenas para contornar esse controle.
+
+---
 
 ---
 
 ## 12. 🏁 Resultado final
 
-O projeto entrega uma solução completa de Engenharia de Dados capaz de:
+O trabalho da Squad 2 reúne duas frentes complementares: (1) o pipeline principal de Engenharia de Dados e streaming, que estrutura e disponibiliza dados confiáveis; e (2) a etapa de Machine Learning, que utiliza esses dados para construir, avaliar e publicar previsões de vendas. A primeira sustenta a infraestrutura analítica; a segunda acrescenta capacidade preditiva e inteligência de negócio.
+
+O ecossistema integrado é capaz de:
 
 - 📥 receber dados continuamente;
 - 🧱 processar informações em camadas;
@@ -340,20 +539,30 @@ O projeto entrega uma solução completa de Engenharia de Dados capaz de:
 - 🧭 manter rastreabilidade;
 - 📊 gerar indicadores;
 - 🗄️ disponibilizar dados para análise;
-- 🤖 preparar os dados para Machine Learning.
+- 🤖 preparar os dados para Machine Learning;
+- 📈 desenvolver e avaliar previsões de vendas;
+- 🔎 auditar e rastrear resultados analíticos;
+- 📦 disponibilizar conjuntos validados para consumo downstream.
 
 ```text
-   Azure Data Lake Gen2
-            │
-            ▼
-   Databricks + PySpark
-            │
-            ▼
-   Delta Lake
-            │
-            ▼
-   KPIs de negócio
-            │
-            ▼
-   Azure SQL Server
+                AZURE DATA LAKE GEN2
+                         │
+                         ▼
+              DATABRICKS + PYSPARK
+                         │
+              ┌──────────┴──────────┐
+              ▼                     ▼
+       PIPELINE DE DADOS       ETAPA DE ML
+       Bronze / Silver / Gold  Datasets / LightGBM
+              │                     │
+              ▼                     ▼
+       KPIs e alertas          Previsões e métricas
+              │                     │
+              └──────────┬──────────┘
+                         ▼
+                  AZURE SQL SERVER
+                         │
+                         ▼
+               CONSUMO ANALÍTICO
+          Looker Studio / camada Gold
 ```
