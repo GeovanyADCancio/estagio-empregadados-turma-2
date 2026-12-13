@@ -143,6 +143,8 @@ Detalhes em [`OnePage_Comparacao_Modelos_P1.md`](OnePage_Comparacao_Modelos_P1.m
 
 3. Execute os notebooks na ordem numérica. Os notebooks `_documentacao` são só leitura e não precisam ser executados.
 
+> **Dependência externa:** os notebooks 13, 15 e 18 leem a tabela `workspace.default.gold_features_clientes`, que é gerada por outra dupla do Squad 2. Ela precisa existir no workspace antes de rodar esses notebooks.
+
 > **Atenção:** o notebook `01_conexao_adls_gen2` usa o Azure SDK, que não funciona no compute serverless. Use um cluster clássico para ele. No serverless, os dados de clientes são lidos via Lakehouse Federation (`sqlserver_catalog.squad2.ecommerce_clientes`).
 
 ## 6. Estrutura do repositório
