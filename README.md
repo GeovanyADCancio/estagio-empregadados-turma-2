@@ -1,8 +1,8 @@
-# Squad 2 · Dupla Kauan e Leandro — Estágio Empregadados (Turma 2)
+# Squad 2 · Leandro — Estágio Empregadados (Turma 2)
 
 Pipeline de dados de e-commerce no **Databricks**, do arquivo bruto no **Azure Data Lake Gen2** até os KPIs no **SQL Server** e no **Looker Studio**, com dois problemas de machine learning: **detecção de anomalias em cadastros de clientes** e **previsão de vendas da tarde**.
 
-**Branch:** `feat/squad2/kauan-leandro` · **Integrantes:** Kauan e Leandro · **Squad 2 — Real Time for Business** · Dezembro/2026
+**Branch:** `feat/squad2/kauan-leandro` · **Integrantes:** Leandro · **Squad 2 — Real Time for Business** · Dezembro/2026
 
 ---
 
